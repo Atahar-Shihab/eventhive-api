@@ -1,28 +1,29 @@
-# 🎉 EventHive – Event & Ticket Booking Platform API
+# EventHive API
 
 A modular, strict-TypeScript backend REST API for managing community events, ticket reservations with transactional seat inventory, and role-based event organization built with **Express 5**, **PostgreSQL (`pg.Pool`)**, **JWT**, **bcrypt**, and **Zod**.
 
 ---
 
-## 🔗 Project Links
+## Project Links
 
-- **GitHub Repository:** `https://github.com/Atahar-Shihab/eventhive-api`
-- **Live Deployment (Vercel):** `https://assignment-2-nu-six.vercel.app`
+- **GitHub Repository:** https://github.com/Atahar-Shihab/eventhive-api
+- **Live Deployment (Vercel):** https://assignment-2-nu-six.vercel.app
 - **Technical Interview Video:** `<YOUR_GOOGLE_DRIVE_OR_YOUTUBE_LINK>`
 
 ---
 
-## 🛠️ Tech Stack & Architecture
+## Tech Stack and Architecture
 
 - **Runtime:** Node.js (v22+)
 - **Language:** TypeScript (`strict: true`, `noImplicitAny: true`)
 - **Framework:** Express 5 (`express@^5.3.0`)
-- **Database:** PostgreSQL using native `pg` (`Pool`) with raw parameterized SQL (`$1, $2, ...`) — no ORM
-- **Authentication & Security:** `bcrypt` password hashing + `jsonwebtoken` stateless JWT verification
-- **Validation:** `zod` schema validation middleware
-- **Build & Deployment:** `tsup` + Vercel (`@vercel/node`)
+- **Architecture:** Feature-based modular layered design (`route -> controller -> service -> repository`)
+- **Database:** PostgreSQL via native `pg` (`Pool`) with raw parameterized SQL (`$1, $2, ...`)
+- **Authentication & Security:** `bcrypt` password hashing (10 salt rounds) and `jsonwebtoken` stateless JWT authentication
+- **Validation & Error Handling:** Zod schema validation middleware and centralized 4-parameter Express error handler with custom `AppError`
+- **Build & Deployment:** `tsup` bundle targeting Vercel (`@vercel/node`)
 
-### Folder Structure
+### Project Structure
 
 ```text
 ├── .env.example
@@ -60,7 +61,7 @@ A modular, strict-TypeScript backend REST API for managing community events, tic
 
 ---
 
-## ⚙️ Local Setup & Commands
+## Local Setup
 
 ### 1. Install Dependencies
 
@@ -70,7 +71,15 @@ npm install
 
 ### 2. Configure Environment Variables
 
-Copy `.env.example` to `.env` and fill in your PostgreSQL connection string (NeonDB, Supabase, Aiven, or local PostgreSQL) and JWT secret:
+Copy `.env.example` to `.env` and populate your PostgreSQL connection string and JWT settings:
+
+| Variable | Description | Example |
+| :--- | :--- | :--- |
+| `PORT` | Local HTTP server port | `5000` |
+| `NODE_ENV` | Application environment | `development` |
+| `DATABASE_URL` | PostgreSQL connection URI | `postgresql://username:password@host:5432/eventhive?sslmode=require` |
+| `JWT_SECRET` | Secret key used to sign and verify JWTs | `your_super_secret_jwt_key` |
+| `JWT_EXPIRES_IN` | Token expiration duration | `7d` |
 
 ```env
 PORT=5000
@@ -80,15 +89,15 @@ JWT_SECRET=your_super_secret_jwt_key_change_this
 JWT_EXPIRES_IN=7d
 ```
 
-### 3. Run Development Server
+### 3. Start Development Server
 
 ```bash
 npm run dev
 ```
 
-Tables (`users`, `events`, `bookings`) and constraints are automatically initialized on startup via `ensureDbReady()` (and also documented in `src/config/schema.sql`).
+Database tables (`users`, `events`, `bookings`) and constraints are initialized idempotently via `ensureDbReady()` and documented in `src/config/schema.sql`.
 
-### 4. Typecheck, Build & Start Production Bundle
+### 4. Typecheck, Build, and Run Production Bundle
 
 ```bash
 npm run typecheck
@@ -99,34 +108,38 @@ npm start
 ### 5. Run Tests
 
 ```bash
-# Unit & HTTP contract tests (mocked DB)
+# Unit and HTTP contract tests (mocked PostgreSQL pool)
 npm test
 
-# Full live PostgreSQL end-to-end verification (requires DATABASE_URL & JWT_SECRET in .env)
+# Live end-to-end verification against PostgreSQL (requires .env)
 npm run test:e2e
 ```
 
 ---
 
-## 🚀 Vercel Deployment
+## Deployment (Vercel)
 
-1. Build the bundle locally:
+1. Build the production bundle:
    ```bash
    npm run build
    ```
-2. Log in to Vercel and link/deploy:
+2. Log in and deploy using the Vercel CLI:
    ```bash
    vercel login
    vercel --prod
    ```
-3. Configure environment variables (`DATABASE_URL`, `JWT_SECRET`, `JWT_EXPIRES_IN`) in your Vercel project settings (or via `vercel env add`).
-4. Redeploy with `npm run build && vercel --prod`.
+3. Configure `DATABASE_URL`, `JWT_SECRET`, and `JWT_EXPIRES_IN` in Vercel environment variables, then redeploy:
+   ```bash
+   npm run build && vercel --prod
+   ```
 
 ---
 
-## 🌐 API Endpoints Documentation (`/api/v1`)
+## API Reference
 
-Every protected endpoint reads the JWT from the `Authorization` header and accepts both:
+**Base URL:** `/api/v1`
+
+Protected routes accept the JWT in the `Authorization` header in either format:
 - `Authorization: Bearer <JWT_TOKEN>`
 - `Authorization: <JWT_TOKEN>`
 
@@ -138,7 +151,8 @@ Every protected endpoint reads the JWT from the `Authorization` header and accep
 | `POST` | `/api/v1/auth/login` | Public | Authenticate user and return `{ token, user }` |
 
 #### `POST /api/v1/auth/signup`
-Request body:
+
+Request body (`role` is optional and defaults to `attendee`):
 ```json
 {
   "name": "Sarah Connor",
@@ -147,9 +161,10 @@ Request body:
   "role": "organizer"
 }
 ```
-Success (`201 Created`): Returns user without `password`. Errors: `400`, `409`.
+Response (`201 Created`): Returns created user object without `password`. Errors: `400`, `409`.
 
 #### `POST /api/v1/auth/login`
+
 Request body:
 ```json
 {
@@ -157,7 +172,7 @@ Request body:
   "password": "securePassword123"
 }
 ```
-Success (`200 OK`): Returns `{ token, user: { id, name, email, role } }`. Errors: `400`, `401`.
+Response (`200 OK`): Returns `{ token, user: { id, name, email, role } }`. Errors: `400`, `401`.
 
 ---
 
@@ -172,6 +187,7 @@ Success (`200 OK`): Returns `{ token, user: { id, name, email, role } }`. Errors
 | `DELETE` | `/api/v1/events/:id` | Event owner (`organizer`) | Delete event if no confirmed bookings exist |
 
 #### `POST /api/v1/events`
+
 Request body:
 ```json
 {
@@ -184,15 +200,18 @@ Request body:
   "price": 1500.00
 }
 ```
-Success (`201 Created`): Returns created event with `available_seats = total_seats` and `price: "1500.00"`. Errors: `400`, `401`, `403`.
+Response (`201 Created`): Returns created event with `available_seats = total_seats` and `price: "1500.00"`. Errors: `400`, `401`, `403`.
 
-#### `GET /api/v1/events` & `GET /api/v1/events?search=TypeScript`
-Success (`200 OK`): Returns all matching events ordered by `created_at` descending (`[]` when empty).
+#### `GET /api/v1/events` and `GET /api/v1/events?search=TypeScript`
+
+Response (`200 OK`): Returns matching events ordered by `created_at` descending (`[]` when empty).
 
 #### `GET /api/v1/events/:id`
-Success (`200 OK`): Returns the event along with nested `organizer: { id, name, email }`. Errors: `400`, `404`.
+
+Response (`200 OK`): Returns event details with nested `organizer: { id, name, email }`. Errors: `400`, `404`.
 
 #### `PATCH /api/v1/events/:id`
+
 Request body (at least one updatable field required):
 ```json
 {
@@ -200,10 +219,11 @@ Request body (at least one updatable field required):
   "total_seats": 60
 }
 ```
-Success (`200 OK`): Updates only provided fields; recalculates `available_seats = new_total_seats - sold` when `total_seats` changes. Errors: `400`, `401`, `403`, `404`.
+Response (`200 OK`): Updates only provided fields; recalculates `available_seats = new_total_seats - sold` when `total_seats` is updated. Errors: `400`, `401`, `403`, `404`.
 
 #### `DELETE /api/v1/events/:id`
-Success (`200 OK`): Deletes event (and cascades cancelled bookings) if no confirmed bookings exist, returning `"data": null`. Errors: `400`, `401`, `403`, `404`.
+
+Response (`200 OK`): Deletes the event (cascading any cancelled bookings) if no confirmed bookings exist, returning `"data": null`. Errors: `400`, `401`, `403`, `404`.
 
 ---
 
@@ -216,6 +236,7 @@ Success (`200 OK`): Deletes event (and cascades cancelled bookings) if no confir
 | `PATCH` | `/api/v1/bookings/:id/cancel` | Booking owner | Cancel confirmed booking before event date and restore seats |
 
 #### `POST /api/v1/bookings`
+
 Request body:
 ```json
 {
@@ -223,17 +244,19 @@ Request body:
   "tickets_booked": 2
 }
 ```
-Success (`201 Created`): Decrements event `available_seats`, calculates `total_price`, and returns the confirmed booking. Errors: `400`, `401`, `403`, `404`.
+Response (`201 Created`): Decrements `available_seats`, calculates `total_price`, and returns the confirmed booking. Errors: `400`, `401`, `403`, `404`.
 
 #### `GET /api/v1/bookings`
-Success (`200 OK`): Returns the authenticated user's bookings with nested `event: { id, title, date, location }`, newest first (`[]` when empty). Errors: `401`.
+
+Response (`200 OK`): Returns the authenticated user's bookings with nested `event: { id, title, date, location }`, newest first (`[]` when empty). Errors: `401`.
 
 #### `PATCH /api/v1/bookings/:id/cancel`
-Success (`200 OK`): Marks booking `cancelled` and restores `tickets_booked` back to `available_seats`. Errors: `400`, `401`, `403`, `404`, `409`.
+
+Response (`200 OK`): Updates booking status to `cancelled` and restores `tickets_booked` to `available_seats`. Errors: `400`, `401`, `403`, `404`, `409`.
 
 ---
 
-## 🚨 Response Formats
+## Response Format
 
 **Success:**
 ```json
