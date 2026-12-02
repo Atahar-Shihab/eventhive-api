@@ -171,6 +171,40 @@ Success (`200 OK`): Returns `{ token, user: { id, name, email, role } }`. Errors
 | `PATCH` | `/api/v1/events/:id` | Event owner (`organizer`) | Partial update with seat recalculation |
 | `DELETE` | `/api/v1/events/:id` | Event owner (`organizer`) | Delete event if no confirmed bookings exist |
 
+#### `POST /api/v1/events`
+Request body:
+```json
+{
+  "title": "TypeScript Advanced Architecture",
+  "description": "Deep dive into enterprise TS patterns and modular design.",
+  "category": "tech",
+  "date": "2026-12-10T10:00:00.000Z",
+  "location": "Dhaka Tech Hub",
+  "total_seats": 50,
+  "price": 1500.00
+}
+```
+Success (`201 Created`): Returns created event with `available_seats = total_seats` and `price: "1500.00"`. Errors: `400`, `401`, `403`.
+
+#### `GET /api/v1/events` & `GET /api/v1/events?search=TypeScript`
+Success (`200 OK`): Returns all matching events ordered by `created_at` descending (`[]` when empty).
+
+#### `GET /api/v1/events/:id`
+Success (`200 OK`): Returns the event along with nested `organizer: { id, name, email }`. Errors: `400`, `404`.
+
+#### `PATCH /api/v1/events/:id`
+Request body (at least one updatable field required):
+```json
+{
+  "title": "TypeScript Masterclass",
+  "total_seats": 60
+}
+```
+Success (`200 OK`): Updates only provided fields; recalculates `available_seats = new_total_seats - sold` when `total_seats` changes. Errors: `400`, `401`, `403`, `404`.
+
+#### `DELETE /api/v1/events/:id`
+Success (`200 OK`): Deletes event (and cascades cancelled bookings) if no confirmed bookings exist, returning `"data": null`. Errors: `400`, `401`, `403`, `404`.
+
 ---
 
 ### Bookings
@@ -180,6 +214,22 @@ Success (`200 OK`): Returns `{ token, user: { id, name, email, role } }`. Errors
 | `POST` | `/api/v1/bookings` | Authenticated (`attendee` or `organizer`, not own event) | Book tickets atomically and decrement seats |
 | `GET` | `/api/v1/bookings` | Authenticated | View caller's own booking history, newest first |
 | `PATCH` | `/api/v1/bookings/:id/cancel` | Booking owner | Cancel confirmed booking before event date and restore seats |
+
+#### `POST /api/v1/bookings`
+Request body:
+```json
+{
+  "event_id": 1,
+  "tickets_booked": 2
+}
+```
+Success (`201 Created`): Decrements event `available_seats`, calculates `total_price`, and returns the confirmed booking. Errors: `400`, `401`, `403`, `404`.
+
+#### `GET /api/v1/bookings`
+Success (`200 OK`): Returns the authenticated user's bookings with nested `event: { id, title, date, location }`, newest first (`[]` when empty). Errors: `401`.
+
+#### `PATCH /api/v1/bookings/:id/cancel`
+Success (`200 OK`): Marks booking `cancelled` and restores `tickets_booked` back to `available_seats`. Errors: `400`, `401`, `403`, `404`, `409`.
 
 ---
 
