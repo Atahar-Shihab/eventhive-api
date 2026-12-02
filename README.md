@@ -6,8 +6,8 @@ A modular, strict-TypeScript backend REST API for managing community events, tic
 
 ## 🔗 Project Links
 
-- **GitHub Repository:** `https://github.com/Atahar-Shihab/eventhive-api` *(update if you chose a different repo name)*
-- **Live Deployment (Vercel):** `<YOUR_VERCEL_DEPLOYMENT_URL>`
+- **GitHub Repository:** `https://github.com/Atahar-Shihab/eventhive-api`
+- **Live Deployment (Vercel):** `https://assignment-2-nu-six.vercel.app`
 - **Technical Interview Video:** `<YOUR_GOOGLE_DRIVE_OR_YOUTUBE_LINK>`
 
 ---
